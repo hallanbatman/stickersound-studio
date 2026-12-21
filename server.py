@@ -34,6 +34,11 @@ def fetch_media(req: MediaRequest, request: Request):
         "outtmpl": output_template,
         "noplaylist": True,
         "quiet": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "web"],
+            }
+        },
     }
 
     try:
