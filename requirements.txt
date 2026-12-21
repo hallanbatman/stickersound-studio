@@ -1,1 +1,3 @@
-pbpaste > ~/Desktop/stickersound/requirements.txt
+fastapi
+   uvicorn
+   yt-dlp
