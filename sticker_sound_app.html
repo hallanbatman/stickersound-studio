@@ -332,7 +332,13 @@
                 const sy = (vh - size) / 2;
                 ctx.drawImage(currentVideo, sx, sy, size, size, 0, 0, 512, 512);
             } else if (currentImage) {
-                ctx.drawImage(currentImage, 0, 0, 512, 512);
+                // Center-crop image to 1:1 square instead of stretching/resizing
+                const iw = currentImage.naturalWidth || currentImage.width;
+                const ih = currentImage.naturalHeight || currentImage.height;
+                const size = Math.min(iw, ih);
+                const sx = (iw - size) / 2;
+                const sy = (ih - size) / 2;
+                ctx.drawImage(currentImage, sx, sy, size, size, 0, 0, 512, 512);
             } else {
                 drawDefaultSticker(phase);
             }
