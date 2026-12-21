@@ -1,1 +1,385 @@
-pbpaste > ~/Desktop/stickersound/sticker_sound_app.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StickerSound Studio - WhatsApp Sticker & Sound Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b141a;
+            color: #e9edef;
+        }
+        .wa-bg {
+            background-color: #0b141a;
+            background-image: radial-gradient(#1f2c33 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .sticker-shadow {
+            filter: drop-shadow(0px 6px 12px rgba(0,0,0,0.45));
+        }
+        .meme-text {
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            text-shadow: 
+                -2px -2px 0 #000,  
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0px  3px 6px rgba(0,0,0,0.8);
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #00a884;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #374248;
+            border-radius: 2px;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .playing-ring {
+            animation: pulse-ring 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation -->
+    <header class="bg-[#202c33] border-b border-[#2a3942] px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-[#00a884] p-2 rounded-xl text-[#0b141a]">
+                    <i data-lucide="sticker" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white">StickerSound <span class="text-[#00a884]">Studio</span></h1>
+                    <p class="text-xs text-[#8696a0]">Convert Links to WhatsApp Stickers + Audio Clips</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 bg-[#111b21] px-3 py-1.5 rounded-full border border-[#2a3942] text-xs text-[#8696a0]">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-[#00a884]"></i>
+                <span>Exports WhatsApp-ready Sticker + Sound Pack</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Input & Controls (7 cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Step 1: Media Input -->
+            <section class="bg-[#202c33] rounded-2xl p-5 border border-[#2a3942] shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-[#00a884] flex items-center gap-2">
+                        <span class="bg-[#00a884]/20 w-6 h-6 rounded-full flex items-center justify-center text-xs">1</span>
+                        Paste Media Link or Upload
+                    </h2>
+                    <div class="flex gap-2 text-[#8696a0]">
+                        <i data-lucide="youtube" class="w-4 h-4 hover:text-red-500 transition-colors" title="YouTube"></i>
+                        <i data-lucide="instagram" class="w-4 h-4 hover:text-pink-500 transition-colors" title="Instagram Reels"></i>
+                        <i data-lucide="video" class="w-4 h-4 hover:text-cyan-400 transition-colors" title="TikTok / X"></i>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i data-lucide="link" class="w-4 h-4 text-[#8696a0] absolute left-3.5 top-3.5"></i>
+                        <input 
+                            type="text" 
+                            id="mediaUrlInput" 
+                            placeholder="Paste YouTube, TikTok, Instagram, or X link..." 
+                            class="w-full bg-[#2a3942] text-white placeholder-[#8696a0] pl-10 pr-4 py-2.5 rounded-xl border border-transparent focus:border-[#00a884] focus:outline-none text-sm"
+                        >
+                    </div>
+                    <button 
+                        onclick="fetchFromLink()" 
+                        id="fetchBtn"
+                        class="bg-[#00a884] hover:bg-[#00c298] text-[#0b141a] font-semibold px-5 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all shrink-0"
+                    >
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        Fetch Media
+                    </button>
+                </div>
+
+                <!-- Cloud Backend URL Input -->
+                <div class="mt-3 flex items-center gap-2">
+                    <i data-lucide="server" class="w-3.5 h-3.5 text-[#8696a0] shrink-0"></i>
+                    <input
+                        type="text"
+                        id="backendUrlInput"
+                        value="http://localhost:8000"
+                        placeholder="Paste your Render URL (e.g. https://stickersound-api.onrender.com)"
+                        class="w-full bg-[#111b21] text-[#d1d7db] placeholder-[#8696a0] px-3 py-1.5 rounded-lg border border-[#2a3942] focus:border-[#00a884] focus:outline-none text-xs font-mono"
+                    >
+                </div>
+
+                <!-- Upload Fallback / Demo -->
+                <div class="mt-4 pt-4 border-t border-[#2a3942] flex flex-wrap items-center justify-between gap-3">
+                    <label class="cursor-pointer bg-[#111b21] hover:bg-[#2a3942] text-[#d1d7db] px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 border border-[#2a3942] transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-[#00a884]"></i>
+                        Upload Video / Audio File
+                        <input type="file" id="fileUpload" accept="video/*,audio/*,image/*" class="hidden" onchange="handleFileUpload(event)">
+                    </label>
+                    <button onclick="loadDemoMeme()" class="text-xs text-[#00a884] hover:underline flex items-center gap-1">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        Try with a Demo Sample
+                    </button>
+                </div>
+
+                <!-- Status Banner -->
+                <div id="statusBanner" class="hidden mt-4 p-3 rounded-xl bg-[#111b21] border border-[#00a884]/30 text-xs flex items-center gap-3">
+                    <i id="statusIcon" data-lucide="loader-2" class="w-4 h-4 text-[#00a884] animate-spin shrink-0"></i>
+                    <span id="statusText" class="text-[#d1d7db]">Extracting video & audio stream...</span>
+                </div>
+            </section>
+
+            <!-- Step 2: Trim & Customize -->
+            <section class="bg-[#202c33] rounded-2xl p-5 border border-[#2a3942] shadow-lg flex flex-col gap-5">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-[#00a884] flex items-center gap-2">
+                    <span class="bg-[#00a884]/20 w-6 h-6 rounded-full flex items-center justify-center text-xs">2</span>
+                    Customize Sticker & Sound
+                </h2>
+
+                <!-- Time Trim -->
+                <div class="bg-[#111b21] p-4 rounded-xl border border-[#2a3942]">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-xs font-medium text-[#d1d7db] flex items-center gap-1.5">
+                            <i data-lucide="scissors" class="w-3.5 h-3.5 text-[#00a884]"></i>
+                            Clip Duration (Max 6s for Stickers)
+                        </label>
+                        <span id="durationBadge" class="text-xs font-mono text-[#00a884] bg-[#00a884]/10 px-2 py-0.5 rounded">0.0s - 3.0s</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-3">
+                        <div>
+                            <span class="text-[11px] text-[#8696a0]">Start Time (s)</span>
+                            <input type="range" id="startTime" min="0" max="10" step="0.1" value="0" class="w-full mt-1" oninput="updateTrim()">
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-[#8696a0]">Length (s)</span>
+                            <input type="range" id="clipLength" min="1" max="6" step="0.5" value="3" class="w-full mt-1" oninput="updateTrim()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Overlay Text & Shape -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-[#d1d7db] mb-1.5">Top / Bottom Caption</label>
+                        <input 
+                            type="text" 
+                            id="captionInput" 
+                            value="WHEN THE CODE WORKS"
+                            maxlength="30"
+                            oninput="updatePreview()"
+                            class="w-full bg-[#2a3942] text-white px-3.5 py-2 rounded-xl text-sm border border-transparent focus:border-[#00a884] focus:outline-none"
+                            placeholder="Add meme text..."
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-[#d1d7db] mb-1.5">Sticker Shape</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="setShape('rounded-2xl', this)" class="shape-btn bg-[#00a884]/20 border-[#00a884] text-white py-2 rounded-lg text-xs border transition-all">Square</button>
+                            <button onclick="setShape('rounded-full', this)" class="shape-btn bg-[#111b21] border-[#2a3942] text-[#8696a0] py-2 rounded-lg text-xs border transition-all">Circle</button>
+                            <button onclick="setShape('border-4 border-white rounded-3xl', this)" class="shape-btn bg-[#111b21] border-[#2a3942] text-[#8696a0] py-2 rounded-lg text-xs border transition-all">Outline</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Technical Note Banner -->
+            <div class="bg-[#182229] border border-[#2a3942] rounded-xl p-4 flex gap-3 items-start text-xs text-[#8696a0]">
+                <i data-lucide="lightbulb" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                <p>
+                    <strong class="text-[#d1d7db]">How WhatsApp Sound Stickers Work:</strong> 
+                    WhatsApp's native <code>.webp</code> sticker format is silent. This tool converts your clip into a <strong>512×512 Animated Sticker</strong> paired with a <strong>Synced Voice Note</strong> (or a single <strong>Looping MP4 Video</strong> with sound) so it works everywhere in WhatsApp chats.
+                </p>
+            </div>
+        </div>
+
+        <!-- Right Column: Live WhatsApp Preview & Export (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Phone / Chat Preview -->
+            <section class="wa-bg rounded-3xl border border-[#2a3942] overflow-hidden shadow-2xl flex flex-col h-full">
+                <!-- Fake Chat Header -->
+                <div class="bg-[#202c33] px-4 py-3 flex items-center justify-between border-b border-[#2a3942]">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-[#00a884]/20 flex items-center justify-center text-[#00a884] font-bold text-sm">
+                            WA
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white leading-tight">Sticker Preview Chat</div>
+                            <div class="text-[11px] text-[#00a884]">tap sticker to play sound</div>
+                        </div>
+                    </div>
+                    <i data-lucide="volume-2" class="w-4 h-4 text-[#8696a0]"></i>
+                </div>
+
+                <!-- Chat Canvas -->
+                <div class="flex-1 p-6 flex flex-col items-end justify-center gap-3 min-h-[340px]">
+                    
+                    <!-- Preview Sticker Bubble -->
+                    <div class="relative group cursor-pointer" onclick="togglePlay()">
+                        <!-- Sound Pulse Ring -->
+                        <div id="pulseRing" class="hidden absolute -inset-2 bg-[#00a884]/30 rounded-3xl playing-ring"></div>
+                        
+                        <div id="stickerFrame" class="relative w-56 h-56 bg-[#111b21] overflow-hidden sticker-shadow rounded-2xl transition-all duration-300 flex items-center justify-center">
+                            <!-- Canvas / Video Preview -->
+                            <canvas id="stickerCanvas" width="512" height="512" class="w-full h-full object-cover"></canvas>
+                            
+                            <!-- Meme Text Overlay -->
+                            <div id="captionOverlay" class="absolute bottom-3 left-2 right-2 text-center meme-text text-white text-xl uppercase leading-tight pointer-events-none">
+                                WHEN THE CODE WORKS
+                            </div>
+
+                            <!-- Audio Indicator Badge -->
+                            <div class="absolute top-2.5 right-2.5 bg-black/70 backdrop-blur-sm px-2 py-1 rounded-full flex items-center gap-1.5 text-[10px] font-semibold text-white">
+                                <i id="playIcon" data-lucide="play" class="w-3 h-3 text-[#00a884] fill-[#00a884]"></i>
+                                <span id="playLabel">SOUND</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paired Voice Note Bubble -->
+                    <div class="bg-[#005c4b] text-[#e9edef] px-3 py-2 rounded-2xl rounded-tr-sm flex items-center gap-2.5 shadow-md w-56">
+                        <button onclick="togglePlay()" class="w-7 h-7 rounded-full bg-[#00a884] text-[#0b141a] flex items-center justify-center shrink-0">
+                            <i id="vnIcon" data-lucide="play" class="w-3.5 h-3.5 fill-current ml-0.5"></i>
+                        </button>
+                        <div class="flex-1 h-1.5 bg-[#0b141a]/30 rounded-full overflow-hidden">
+                            <div id="progressBar" class="h-full bg-[#d9fdd3] w-0 transition-all duration-100"></div>
+                        </div>
+                        <span id="vnTime" class="text-[10px] font-mono text-[#d9fdd3]">0:03</span>
+                    </div>
+                </div>
+
+                <!-- Export Actions -->
+                <div class="bg-[#202c33] p-4 border-t border-[#2a3942] flex flex-col gap-2.5">
+                    <button onclick="exportSticker()" class="w-full bg-[#00a884] hover:bg-[#00c298] text-[#0b141a] font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Download Sticker Image (.PNG / .WEBP)
+                    </button>
+                    <button onclick="exportAudioPack()" class="w-full bg-[#2a3942] hover:bg-[#374248] text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="music" class="w-3.5 h-3.5 text-[#00a884]"></i>
+                        Export Paired Sound Clip (.WAV)
+                    </button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Hidden Media Elements -->
+    <video id="hiddenVideo" class="hidden" crossorigin="anonymous" playsinline loop></video>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        let isPlaying = false;
+        let audioCtx = null;
+        let playInterval = null;
+        let currentProgress = 0;
+        let clipDuration = 3;
+        let startTime = 0;
+        let currentImage = null;
+        let currentVideo = null;
+        let animationId = null;
+
+        const canvas = document.getElementById('stickerCanvas');
+        const ctx = canvas.getContext('2d');
+        const stickerFrame = document.getElementById('stickerFrame');
+        const captionOverlay = document.getElementById('captionOverlay');
+        const hiddenVideo = document.getElementById('hiddenVideo');
+
+        // Draw default animated gradient sticker background
+        function drawDefaultSticker(phase = 0) {
+            const grad = ctx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, `hsl(${(phase * 15) % 360}, 65%, 22%)`);
+            grad.addColorStop(1, '#0b141a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.fillStyle = '#00a884';
+            ctx.beginPath();
+            ctx.arc(256, 220, 95 + Math.sin(phase) * 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0b141a';
+            ctx.font = 'bold 110px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🎵', 256, 228);
+        }
+
+        // Animation Loop
+        let phase = 0;
+        function renderLoop() {
+            phase += 0.08;
+            if (currentVideo && currentVideo.readyState >= 2) {
+                const vw = currentVideo.videoWidth;
+                const vh = currentVideo.videoHeight;
+                const size = Math.min(vw, vh);
+                const sx = (vw - size) / 2;
+                const sy = (vh - size) / 2;
+                ctx.drawImage(currentVideo, sx, sy, size, size, 0, 0, 512, 512);
+            } else if (currentImage) {
+                ctx.drawImage(currentImage, 0, 0, 512, 512);
+            } else {
+                drawDefaultSticker(phase);
+            }
+            animationId = requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+
+        function extractYouTubeId(url) {
+            const match = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            return match ? match[1] : null;
+        }
+
+        function showStatus(msg, isDone = false) {
+            const banner = document.getElementById('statusBanner');
+            const icon = document.getElementById('statusIcon');
+            const text = document.getElementById('statusText');
+            banner.classList.remove('hidden');
+            text.textContent = msg;
+            if (isDone) {
+                icon.classList.remove('animate-spin');
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            } else {
+                icon.classList.add('animate-spin');
+                icon.setAttribute('data-lucide', 'loader-2');
+            }
+            lucide.createIcons();
+        }
+
+        // Fetch real video from Render/local server.py backend
+        async function fetchFromLink() {
+            const url = document.getElementById('mediaUrlInput').value.trim();
+            if (!url) {
+                showStatus('Please paste a YouTube, TikTok, Instagram, or X link first!', true);
+                return;
+            }
+            showStatus('Contacting backend to download actual video & audio...');
+
+            const backendBase = (document.getElementById('backendUrlInput').
