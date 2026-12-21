@@ -562,8 +562,83 @@
             showStatus('Downloaded 512x512 WhatsApp sticker image!', true);
         }
 
-        function exportAudioPack() {
-            showStatus('Sound clip export ready! (Connect ffmpeg on backend for direct .ogg/.wav extraction from links.)', true);
+        async function exportAudioPack() {
+            if (!currentVideo) {
+                showStatus('Please fetch an Instagram/TikTok video or upload a local video first to export its real audio.', true);
+                return;
+            }
+
+            showStatus(`Recording trimmed audio (${clipDuration.toFixed(1)}s)... Keep this tab open.`);
+
+            try {
+                // Capture audio stream directly from the loaded video element
+                const stream = currentVideo.captureStream
+                    ? currentVideo.captureStream()
+                    : currentVideo.mozCaptureStream();
+                const audioTracks = stream.getAudioTracks();
+
+                if (!audioTracks.length) {
+                    showStatus('No audio track detected in this video.', true);
+                    return;
+                }
+
+                const audioStream = new MediaStream(audioTracks);
+                const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                    ? 'audio/webm;codecs=opus'
+                    : MediaRecorder.isTypeSupported('audio/mp4')
+                        ? 'audio/mp4'
+                        : '';
+                const recorder = new MediaRecorder(audioStream, mimeType ? { mimeType } : undefined);
+                const chunks = [];
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = async () => {
+                    currentVideo.pause();
+                    const finalType = recorder.mimeType || 'audio/webm';
+                    const ext = finalType.includes('mp4') ? 'm4a' : 'webm';
+                    const blob = new Blob(chunks, { type: finalType });
+                    const file = new File([blob], `sticker-sound.${ext}`, { type: finalType });
+
+                    // On iPhone/mobile, open native Share Sheet to send straight to WhatsApp
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try {
+                            await navigator.share({
+                                files: [file],
+                                title: 'StickerSound Audio Clip',
+                            });
+                            showStatus('Shared audio clip!', true);
+                            return;
+                        } catch (shareErr) {
+                            // User cancelled share or share failed — fall through to normal download
+                        }
+                    }
+
+                    // Desktop fallback: trigger automatic file download
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `sticker-sound.${ext}`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showStatus(`Downloaded sticker-sound.${ext}!`, true);
+                };
+
+                // Seek to startTime, play muted-free so audio track records cleanly, and stop after clipDuration
+                currentVideo.currentTime = startTime;
+                await currentVideo.play();
+                recorder.start();
+
+                setTimeout(() => {
+                    if (recorder.state !== 'inactive') {
+                        recorder.stop();
+                    }
+                }, clipDuration * 1000);
+            } catch (err) {
+                showStatus(`Audio export error: ${err.message}`, true);
+            }
         }
     </script>
 </body>
