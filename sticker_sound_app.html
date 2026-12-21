@@ -315,6 +315,8 @@
         let currentVideo = null;
         let animationId = null;
         let exportMode = 'nosound'; // 'nosound' (.webp) or 'sound' (.mp4)
+        let videoAudioSource = null;
+        let videoAudioDest = null;
 
         const canvas = document.getElementById('stickerCanvas');
         const ctx = canvas.getContext('2d');
@@ -550,16 +552,26 @@
                     showStatus(`Shared ${filename}!`, true);
                     return;
                 } catch (shareErr) {
-                    // User cancelled share or share failed — fall through to normal download
+                    // User cancelled share or share expired on mobile — fall through to manual link + download
                 }
             }
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             a.download = filename;
+            document.body.appendChild(a);
             a.click();
-            URL.revokeObjectURL(url);
-            showStatus(`Downloaded ${filename}!`, true);
+            a.remove();
+
+            // Also show a direct tap-to-save link in the status banner for mobile browsers
+            const text = document.getElementById('statusText');
+            showStatus(`Ready! `, true);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.className = 'underline text-[#00a884] font-semibold';
+            link.textContent = `Tap here to save ${filename}`;
+            text.appendChild(link);
         }
 
         // Export static 512x512 .WEBP sticker (no sound)
@@ -602,26 +614,43 @@
                     recCtx.drawImage(canvas, 0, 0);
                     drawCaptionOnContext(recCtx);
                     requestAnimationFrame(drawFrame);
-                }
-
-                // Combine canvas video stream with original video's audio track
+                // Combine canvas video stream with original video's audio track (cross-browser safe)
                 const canvasStream = recCanvas.captureStream(30);
-                const videoStream = currentVideo.captureStream
-                    ? currentVideo.captureStream()
-                    : currentVideo.mozCaptureStream();
-                const audioTracks = videoStream.getAudioTracks();
+                let audioTracks = [];
+
+                if (currentVideo.captureStream || currentVideo.mozCaptureStream) {
+                    const videoStream = currentVideo.captureStream
+                        ? currentVideo.captureStream()
+                        : currentVideo.mozCaptureStream();
+                    audioTracks = videoStream.getAudioTracks();
+                } else {
+                    // Fallback for iOS (Safari, Chrome, Firefox, Edge on iPhone/iPad)
+                    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (audioCtx.state === 'suspended') await audioCtx.resume();
+                    if (!videoAudioSource) {
+                        videoAudioSource = audioCtx.createMediaElementSource(currentVideo);
+                        videoAudioDest = audioCtx.createMediaStreamDestination();
+                        videoAudioSource.connect(videoAudioDest);
+                        videoAudioSource.connect(audioCtx.destination);
+                    }
+                    audioTracks = videoAudioDest.stream.getAudioTracks();
+                }
 
                 const combinedStream = new MediaStream([
                     ...canvasStream.getVideoTracks(),
                     ...audioTracks,
                 ]);
 
-                // Prefer native MP4 (Safari/iPhone); fall back to WebM if browser doesn't support MP4 recording
-                const mimeType = MediaRecorder.isTypeSupported('video/mp4')
-                    ? 'video/mp4'
-                    : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-                        ? 'video/webm;codecs=vp8,opus'
-                        : '';
+                // Pick best supported format across iOS, Android, and Desktop browsers
+                const candidates = [
+                    'video/mp4;codecs=avc1,mp4a.40.2',
+                    'video/mp4',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm',
+                ];
+                const mimeType = (window.MediaRecorder && MediaRecorder.isTypeSupported)
+                    ? (candidates.find(t => MediaRecorder.isTypeSupported(t)) || '')
+                    : '';
                 const recorder = new MediaRecorder(combinedStream, mimeType ? { mimeType } : undefined);
                 const chunks = [];
 
