@@ -1,0 +1,1 @@
+mkdir -p ~/Desktop/stickersound && pbpaste > ~/Desktop/stickersound/server.py
