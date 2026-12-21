@@ -77,7 +77,7 @@
             </div>
             <div class="hidden sm:flex items-center gap-2 bg-[#111b21] px-3 py-1.5 rounded-full border border-[#2a3942] text-xs text-[#8696a0]">
                 <i data-lucide="info" class="w-3.5 h-3.5 text-[#00a884]"></i>
-                <span>Exports WhatsApp-ready Sticker + Sound Pack</span>
+                <span>Exports WhatsApp-ready Sticker (.WEBP) or Video (.MP4)</span>
             </div>
         </div>
     </header>
@@ -108,7 +108,7 @@
                         <input 
                             type="text" 
                             id="mediaUrlInput" 
-                            placeholder="Paste YouTube, TikTok, Instagram, or X link..." 
+                            placeholder="Paste Instagram, TikTok, X, or YouTube link..." 
                             class="w-full bg-[#2a3942] text-white placeholder-[#8696a0] pl-10 pr-4 py-2.5 rounded-xl border border-transparent focus:border-[#00a884] focus:outline-none text-sm"
                         >
                     </div>
@@ -200,7 +200,7 @@
                 <i data-lucide="lightbulb" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
                 <p>
                     <strong class="text-[#d1d7db]">How WhatsApp Sound Stickers Work:</strong> 
-                    WhatsApp's native <code>.webp</code> sticker format is silent. This tool converts your clip into a <strong>512×512 Animated Sticker</strong> paired with a <strong>Synced Voice Note</strong> (or a single <strong>Looping MP4 Video</strong> with sound) so it works everywhere in WhatsApp chats.
+                    WhatsApp's native <code>.webp</code> sticker format is silent. Choose <strong>No Sound (.WEBP)</strong> for a standard 512×512 sticker, or <strong>With Sound (.MP4)</strong> to export a square video clip with baked-in audio and caption.
                 </p>
             </div>
         </div>
@@ -261,15 +261,36 @@
                     </div>
                 </div>
 
-                <!-- Export Actions -->
-                <div class="bg-[#202c33] p-4 border-t border-[#2a3942] flex flex-col gap-2.5">
-                    <button onclick="exportSticker()" class="w-full bg-[#00a884] hover:bg-[#00c298] text-[#0b141a] font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all">
-                        <i data-lucide="download" class="w-4 h-4"></i>
-                        Download Sticker Image (.PNG / .WEBP)
-                    </button>
-                    <button onclick="exportAudioPack()" class="w-full bg-[#2a3942] hover:bg-[#374248] text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
-                        <i data-lucide="music" class="w-3.5 h-3.5 text-[#00a884]"></i>
-                        Export Paired Sound Clip (.WAV)
+                <!-- Export Toggle & Single Action Button -->
+                <div class="bg-[#202c33] p-4 border-t border-[#2a3942] flex flex-col gap-3">
+                    <!-- Sound / No Sound Segmented Toggle -->
+                    <div class="grid grid-cols-2 bg-[#111b21] p-1 rounded-xl border border-[#2a3942]">
+                        <button 
+                            id="modeNoSoundBtn" 
+                            onclick="setExportMode('nosound')" 
+                            class="py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#00a884]/20 text-[#00a884]"
+                        >
+                            <i data-lucide="volume-x" class="w-3.5 h-3.5"></i>
+                            No Sound (.WEBP)
+                        </button>
+                        <button 
+                            id="modeSoundBtn" 
+                            onclick="setExportMode('sound')" 
+                            class="py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-[#8696a0] hover:text-white"
+                        >
+                            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                            With Sound (.MP4)
+                        </button>
+                    </div>
+
+                    <!-- Unified Export Button -->
+                    <button 
+                        id="mainExportBtn" 
+                        onclick="handleExport()" 
+                        class="w-full bg-[#00a884] hover:bg-[#00c298] text-[#0b141a] font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all"
+                    >
+                        <i id="mainExportIcon" data-lucide="download" class="w-4 h-4"></i>
+                        <span id="mainExportLabel">Export Sticker (.WEBP)</span>
                     </button>
                 </div>
             </section>
@@ -293,6 +314,7 @@
         let currentImage = null;
         let currentVideo = null;
         let animationId = null;
+        let exportMode = 'nosound'; // 'nosound' (.webp) or 'sound' (.mp4)
 
         const canvas = document.getElementById('stickerCanvas');
         const ctx = canvas.getContext('2d');
@@ -367,11 +389,11 @@
             lucide.createIcons();
         }
 
-        // Fetch real video from Render/local server.py backend
+        // Fetch real video from Render backend
         async function fetchFromLink() {
             const url = document.getElementById('mediaUrlInput').value.trim();
             if (!url) {
-                showStatus('Please paste a YouTube, TikTok, Instagram, or X link first!', true);
+                showStatus('Please paste an Instagram, TikTok, X, or YouTube link first!', true);
                 return;
             }
             showStatus('Contacting backend to download actual video & audio...');
@@ -475,6 +497,162 @@
             btn.className = 'shape-btn bg-[#00a884]/20 border-[#00a884] text-white py-2 rounded-lg text-xs border transition-all';
         }
 
+        function setExportMode(mode) {
+            exportMode = mode;
+            const noSoundBtn = document.getElementById('modeNoSoundBtn');
+            const soundBtn = document.getElementById('modeSoundBtn');
+            const mainLabel = document.getElementById('mainExportLabel');
+            const mainIcon = document.getElementById('mainExportIcon');
+
+            if (mode === 'nosound') {
+                noSoundBtn.className = 'py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#00a884]/20 text-[#00a884]';
+                soundBtn.className = 'py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-[#8696a0] hover:text-white';
+                mainLabel.textContent = 'Export Sticker (.WEBP)';
+                mainIcon.setAttribute('data-lucide', 'download');
+            } else {
+                soundBtn.className = 'py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#00a884]/20 text-[#00a884]';
+                noSoundBtn.className = 'py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-[#8696a0] hover:text-white';
+                mainLabel.textContent = 'Export Video with Sound (.MP4)';
+                mainIcon.setAttribute('data-lucide', 'film');
+            }
+            lucide.createIcons();
+        }
+
+        function handleExport() {
+            if (exportMode === 'nosound') {
+                exportStickerWebp();
+            } else {
+                exportVideoWithSound();
+            }
+        }
+
+        function drawCaptionOnContext(targetCtx) {
+            const caption = document.getElementById('captionInput').value.trim().toUpperCase();
+            if (caption) {
+                targetCtx.font = '900 42px Impact, Arial Black, sans-serif';
+                targetCtx.textAlign = 'center';
+                targetCtx.lineWidth = 8;
+                targetCtx.strokeStyle = '#000';
+                targetCtx.strokeText(caption, 256, 465);
+                targetCtx.fillStyle = '#fff';
+                targetCtx.fillText(caption, 256, 465);
+            }
+        }
+
+        async function shareOrDownload(blob, filename, mimeType) {
+            const file = new File([blob], filename, { type: mimeType });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: 'StickerSound Export',
+                    });
+                    showStatus(`Shared ${filename}!`, true);
+                    return;
+                } catch (shareErr) {
+                    // User cancelled share or share failed — fall through to normal download
+                }
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            showStatus(`Downloaded ${filename}!`, true);
+        }
+
+        // Export static 512x512 .WEBP sticker (no sound)
+        function exportStickerWebp() {
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = 512;
+            exportCanvas.height = 512;
+            const eCtx = exportCanvas.getContext('2d');
+            eCtx.drawImage(canvas, 0, 0);
+            drawCaptionOnContext(eCtx);
+
+            exportCanvas.toBlob((blob) => {
+                if (!blob) {
+                    showStatus('Failed to export .WEBP sticker.', true);
+                    return;
+                }
+                shareOrDownload(blob, 'whatsapp-sticker.webp', 'image/webp');
+            }, 'image/webp', 0.92);
+        }
+
+        // Export 512x512 trimmed video WITH audio and caption baked in
+        async function exportVideoWithSound() {
+            if (!currentVideo) {
+                showStatus('Please fetch an Instagram/TikTok video or upload a local video first to export with sound.', true);
+                return;
+            }
+
+            showStatus(`Recording ${clipDuration.toFixed(1)}s video with sound... Keep this tab open.`);
+
+            try {
+                // Create an offscreen 512x512 canvas to bake the cropped video + caption together
+                const recCanvas = document.createElement('canvas');
+                recCanvas.width = 512;
+                recCanvas.height = 512;
+                const recCtx = recCanvas.getContext('2d');
+
+                let recording = true;
+                function drawFrame() {
+                    if (!recording) return;
+                    recCtx.drawImage(canvas, 0, 0);
+                    drawCaptionOnContext(recCtx);
+                    requestAnimationFrame(drawFrame);
+                }
+
+                // Combine canvas video stream with original video's audio track
+                const canvasStream = recCanvas.captureStream(30);
+                const videoStream = currentVideo.captureStream
+                    ? currentVideo.captureStream()
+                    : currentVideo.mozCaptureStream();
+                const audioTracks = videoStream.getAudioTracks();
+
+                const combinedStream = new MediaStream([
+                    ...canvasStream.getVideoTracks(),
+                    ...audioTracks,
+                ]);
+
+                // Prefer native MP4 (Safari/iPhone); fall back to WebM if browser doesn't support MP4 recording
+                const mimeType = MediaRecorder.isTypeSupported('video/mp4')
+                    ? 'video/mp4'
+                    : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+                        ? 'video/webm;codecs=vp8,opus'
+                        : '';
+                const recorder = new MediaRecorder(combinedStream, mimeType ? { mimeType } : undefined);
+                const chunks = [];
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = () => {
+                    recording = false;
+                    currentVideo.pause();
+                    const finalType = recorder.mimeType || 'video/mp4';
+                    const ext = finalType.includes('webm') ? 'webm' : 'mp4';
+                    const blob = new Blob(chunks, { type: finalType });
+                    shareOrDownload(blob, `sticker-sound.${ext}`, finalType);
+                };
+
+                currentVideo.currentTime = startTime;
+                await currentVideo.play();
+                drawFrame();
+                recorder.start();
+
+                setTimeout(() => {
+                    if (recorder.state !== 'inactive') {
+                        recorder.stop();
+                    }
+                }, clipDuration * 1000);
+            } catch (err) {
+                showStatus(`Video export error: ${err.message}`, true);
+            }
+        }
+
         function playSoundEffect() {
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const osc = audioCtx.createOscillator();
@@ -535,174 +713,6 @@
                 vnIcon.setAttribute('data-lucide', 'play');
             }
             lucide.createIcons();
-        }
-
-        function exportSticker() {
-            const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = 512;
-            exportCanvas.height = 512;
-            const eCtx = exportCanvas.getContext('2d');
-            eCtx.drawImage(canvas, 0, 0);
-
-            const caption = document.getElementById('captionInput').value.trim().toUpperCase();
-            if (caption) {
-                eCtx.font = '900 42px Impact, Arial Black, sans-serif';
-                eCtx.textAlign = 'center';
-                eCtx.lineWidth = 8;
-                eCtx.strokeStyle = '#000';
-                eCtx.strokeText(caption, 256, 465);
-                eCtx.fillStyle = '#fff';
-                eCtx.fillText(caption, 256, 465);
-            }
-
-            const link = document.createElement('a');
-            link.download = 'whatsapp-sticker.png';
-            link.href = exportCanvas.toDataURL('image/png');
-            link.click();
-            showStatus('Downloaded 512x512 WhatsApp sticker image!', true);
-        }
-
-        // Convert a Web Audio AudioBuffer into a standard 16-bit PCM .WAV Blob
-        function audioBufferToWav(buffer) {
-            const numChannels = buffer.numberOfChannels;
-            const sampleRate = buffer.sampleRate;
-            const bitDepth = 16;
-            const numFrames = buffer.length;
-            const bytesPerSample = bitDepth / 8;
-            const blockAlign = numChannels * bytesPerSample;
-            const dataSize = numFrames * blockAlign;
-            const arrayBuffer = new ArrayBuffer(44 + dataSize);
-            const view = new DataView(arrayBuffer);
-
-            const writeString = (offset, str) => {
-                for (let i = 0; i < str.length; i++) {
-                    view.setUint8(offset + i, str.charCodeAt(i));
-                }
-            };
-
-            writeString(0, 'RIFF');
-            view.setUint32(4, 36 + dataSize, true);
-            writeString(8, 'WAVE');
-            writeString(12, 'fmt ');
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true); // PCM format
-            view.setUint16(22, numChannels, true);
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate * blockAlign, true);
-            view.setUint16(32, blockAlign, true);
-            view.setUint16(34, bitDepth, true);
-            writeString(36, 'data');
-            view.setUint32(40, dataSize, true);
-
-            let offset = 44;
-            const channels = [];
-            for (let i = 0; i < numChannels; i++) {
-                channels.push(buffer.getChannelData(i));
-            }
-            for (let i = 0; i < numFrames; i++) {
-                for (let ch = 0; ch < numChannels; ch++) {
-                    const sample = Math.max(-1, Math.min(1, channels[ch][i]));
-                    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
-                    offset += 2;
-                }
-            }
-            return new Blob([arrayBuffer], { type: 'audio/wav' });
-        }
-
-        async function exportAudioPack() {
-            if (!currentVideo) {
-                showStatus('Please fetch an Instagram/TikTok video or upload a local video first to export its real audio.', true);
-                return;
-            }
-
-            showStatus(`Recording trimmed audio (${clipDuration.toFixed(1)}s)... Keep this tab open.`);
-
-            try {
-                // Capture audio stream directly from the loaded video element
-                const stream = currentVideo.captureStream
-                    ? currentVideo.captureStream()
-                    : currentVideo.mozCaptureStream();
-                const audioTracks = stream.getAudioTracks();
-
-                if (!audioTracks.length) {
-                    showStatus('No audio track detected in this video.', true);
-                    return;
-                }
-
-                const audioStream = new MediaStream(audioTracks);
-                const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-                    ? 'audio/webm;codecs=opus'
-                    : MediaRecorder.isTypeSupported('audio/mp4')
-                        ? 'audio/mp4'
-                        : '';
-                const recorder = new MediaRecorder(audioStream, mimeType ? { mimeType } : undefined);
-                const chunks = [];
-
-                recorder.ondataavailable = (e) => {
-                    if (e.data && e.data.size > 0) chunks.push(e.data);
-                };
-
-                recorder.onstop = async () => {
-                    currentVideo.pause();
-                    const finalType = recorder.mimeType || 'audio/webm';
-                    const rawBlob = new Blob(chunks, { type: finalType });
-
-                    // Convert the recorded .webm/.m4a audio into a true .WAV file
-                    showStatus('Converting audio to .WAV...');
-                    let exportBlob = rawBlob;
-                    let ext = finalType.includes('mp4') ? 'm4a' : 'webm';
-                    let mime = finalType;
-
-                    try {
-                        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                        const arrayBuf = await rawBlob.arrayBuffer();
-                        const decoded = await audioCtx.decodeAudioData(arrayBuf);
-                        exportBlob = audioBufferToWav(decoded);
-                        ext = 'wav';
-                        mime = 'audio/wav';
-                    } catch (convErr) {
-                        // If decoding fails on a specific browser, fall back to raw blob
-                    }
-
-                    const file = new File([exportBlob], `sticker-sound.${ext}`, { type: mime });
-
-                    // On iPhone/mobile, open native Share Sheet to send straight to WhatsApp
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        try {
-                            await navigator.share({
-                                files: [file],
-                                title: 'StickerSound Audio Clip',
-                            });
-                            showStatus(`Shared sticker-sound.${ext}!`, true);
-                            return;
-                        } catch (shareErr) {
-                            // User cancelled share or share failed — fall through to normal download
-                        }
-                    }
-
-                    // Desktop fallback: trigger automatic file download
-                    const url = URL.createObjectURL(exportBlob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `sticker-sound.${ext}`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                    showStatus(`Downloaded sticker-sound.${ext}!`, true);
-                };
-
-                // Seek to startTime, play muted-free so audio track records cleanly, and stop after clipDuration
-                currentVideo.currentTime = startTime;
-                await currentVideo.play();
-                recorder.start();
-
-                setTimeout(() => {
-                    if (recorder.state !== 'inactive') {
-                        recorder.stop();
-                    }
-                }, clipDuration * 1000);
-            } catch (err) {
-                showStatus(`Audio export error: ${err.message}`, true);
-            }
         }
     </script>
 </body>
